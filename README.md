@@ -1,133 +1,154 @@
 # Paper2Agent
 
+**English** | [简体中文](README_zh.md)
+
 [![CI](https://github.com/Liuenzecs/paper2agent-workbench/actions/workflows/verify.yml/badge.svg)](https://github.com/Liuenzecs/paper2agent-workbench/actions/workflows/verify.yml)
+[![Release](https://img.shields.io/github/v/release/Liuenzecs/paper2agent-workbench)](https://github.com/Liuenzecs/paper2agent-workbench/releases/latest)
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 
-Paper2Agent 是一个连接论文阅读与研究代码的开源工作台。通过本机网页或命令行管理论文、进行带引用的问答，并将已有研究代码转换为可调用的 MCP 工具，适用于不同学科的研究流程。
+Paper2Agent is a local-first open-source workbench bridging **literature reading** and **research code execution**. Through a local web interface or CLI, you can organize PDF papers, ask citation-grounded questions across papers, and convert existing scientific codebases into callable **MCP (Model Context Protocol)** tools.
 
-## 功能
+## Architecture Overview
 
-- **论文库**：导入 PDF，选择检索范围，按独立工作区管理论文与问答记录。
-- **论文问答**：结合关键词与远程嵌入检索，按问题要求检查答案、条件和引用，展示引用原文与 PDF 页码；支持跨论文比较、部分回答和缺证据拒答。
-- **API 配置**：对接 OpenAI 兼容的问答与嵌入服务，两类服务可分别配置；支持 Windows 用户加密保存密钥。
-- **代码转 MCP**：获取公开 GitHub 仓库或读取本机代码，转换 Python 函数及经过审核的 R、命令行入口，测试实际调用并打包分发。
-- **结果管理**：保留每次问答和工具调用记录，支持将问答导出为 Markdown 或 JSON。
+```mermaid
+flowchart LR
+    subgraph Paper["Paper Q&A Pipeline"]
+        PDF["Local PDF Library"] --> Ret["Keyword + Remote Embedding Retrieval"]
+        Ret --> QA["Citation-Grounded Q&A & Cross-Paper Comparison"]
+        QA --> Exp["Markdown / JSON Export"]
+    end
 
-## 安装
+    subgraph Code["Code-to-MCP Pipeline"]
+        Repo["Public GitHub Repo / Local Code"] --> Scan["Function Scanner & Contract Audit"]
+        Scan --> Gen["MCP Server Generator (FastMCP)"]
+        Gen --> Test["Real Tool Call Testing & Packaging"]
+    end
+```
 
-### 系统要求
+## Key Features
+
+- **Paper Library**: Import text-searchable PDFs, choose retrieval scopes, and isolate papers and Q&A records by workspace.
+- **Citation-Grounded Q&A**: Combines keyword and remote embedding retrieval, verifies answers against conditions and citations, surfaces quoted passages with PDF page numbers, and supports cross-paper comparison, partial answers, and abstention when evidence is missing.
+- **Flexible API Configuration**: Connects to OpenAI-compatible chat and embedding endpoints (configurable independently), with optional Windows user-scoped encrypted key storage.
+- **Code-to-MCP Conversion**: Fetches public GitHub repositories or reads local directories, wraps typed Python functions as well as reviewed R and CLI entry points, runs live tool tests, and packages standalone MCP servers.
+- **Reproducible Record Management**: Retains every Q&A session and tool invocation record, with Markdown and JSON export.
+
+## Installation
+
+### Requirements
 
 - Windows x64
 - Python 3.11
-- Git（获取 GitHub 仓库代码时使用）
-- 支持 OpenAI 兼容接口的问答与嵌入 API（论文问答时使用）
+- Git (required when fetching public GitHub repositories)
+- OpenAI-compatible chat and embedding API endpoints (required for paper Q&A)
 
-### 获取程序
+### Download
 
-从 [最新发行版](https://github.com/Liuenzecs/paper2agent-workbench/releases/latest) 下载 `Paper2Agent-1.1.0.zip` 并解压，或克隆仓库：
+Download `Paper2Agent-1.1.0.zip` from the [latest release](https://github.com/Liuenzecs/paper2agent-workbench/releases/latest) and extract it, or clone the repository:
 
 ```powershell
 git clone https://github.com/Liuenzecs/paper2agent-workbench.git
 cd paper2agent-workbench
 ```
 
-### 安装依赖
+### Install Dependencies
 
-在程序根目录打开 PowerShell，运行：
+Open PowerShell in the project root directory and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-安装器会创建 Python 环境并安装锁定版本的依赖。首次安装需要联网。
+The installer creates an isolated Python environment and installs locked dependencies. Internet access is required for first-time installation.
 
-指定 Python 路径和环境目录时，使用以下参数：
+To specify a custom Python executable and environment directory:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Python "C:\Python311\python.exe" -EnvironmentDir "C:\P2A-env\workbench"
 ```
 
-## 网页使用
+## Web Workbench
 
-双击 `Start-Web.cmd` 启动，浏览器默认打开 `http://127.0.0.1:8765`。双击 `Stop-Web.cmd` 停止服务。
+Double-click `Start-Web.cmd` to start the local server (`http://127.0.0.1:8765` opens automatically). Double-click `Stop-Web.cmd` to stop it.
 
-### 配置 API
+### Configure APIs
 
-打开「API 设置」，填写服务信息并保存：
+Open **API Settings**, fill in your endpoint details, and save:
 
-| 配置项 | 内容 |
+| Setting | Description |
 | --- | --- |
-| 问答 API 地址 | 服务的 HTTPS 基础地址 |
-| 问答模型 | 服务提供的模型名称 |
-| 嵌入 API 地址 | 嵌入服务的基础地址；留空沿用问答地址 |
-| 嵌入模型 | 服务提供的嵌入模型名称 |
-| 问答密钥、嵌入密钥 | 对应服务的 API 密钥 |
+| Chat API Base URL | HTTPS base URL of your OpenAI-compatible chat endpoint |
+| Chat Model | Model identifier provided by the service |
+| Embedding API Base URL | Base URL for embeddings (leave blank to reuse the Chat API base URL) |
+| Embedding Model | Embedding model identifier |
+| Chat / Embedding API Keys | API credentials for each service |
 
-问答和文本嵌入通过配置的远程 API 完成。问题、检索片段及所选论文的文本会发送至对应服务，调用费用由服务提供方收取。密钥支持在当前 Windows 用户下加密保存。
+Q&A and embeddings are executed via your configured remote APIs; queries, retrieved chunks, and selected paper text are sent to those providers, who bill usage directly. API keys can be stored encrypted under the current Windows user account.
 
-### 论文问答
+### Paper Q&A
 
-1. 点击「导入论文」，添加可搜索文本的 PDF。
-2. 勾选论文，输入问题，选择回答语言。
-3. 查看答案、引用原文与 PDF 页码，或导出问答结果。
+1. Click **Import Papers** to add text-searchable PDFs.
+2. Select target papers, enter your question, and choose the output language.
+3. Inspect the answer, quoted source passages, and PDF page numbers, or export the session.
 
-跨论文比较时，可勾选「引用全部选中论文」。问答记录可从「问答历史」重新打开。
+For cross-paper comparisons, check **Cite all selected papers**. Past sessions can be reopened from **Q&A History**.
 
-### 代码转 MCP
+### Code to MCP
 
-1. 打开「代码转 MCP」，填写公开 GitHub 仓库地址并获取代码，或填写本机代码目录。
-2. 扫描函数，选择需要转换的函数，生成 MCP 项目。
-3. 选择工具，填写 JSON 参数并运行测试。独立依赖环境可通过「Python 路径」指定。
-4. 通过 CLI 的 `code-package` 命令打包项目，在 MCP 客户端中使用生成的 `server.py`。
+1. Open **Code to MCP** and enter a public GitHub repository URL or a local directory path.
+2. Scan candidate functions, select the target entries, and generate an MCP project.
+3. Select a generated tool, supply JSON parameters, and execute a live test. Custom dependency environments can be set via **Python Path**.
+4. Package the project via the CLI `code-package` command to run the generated `server.py` inside any compatible MCP client.
 
-具有明确参数类型的 Python 函数可直接选择。NumPy 数组、DataFrame、文件路径、异步函数与类方法使用绑定源码哈希的接口定义。R 和命令行工具使用经过审核的 JSON 入口与运行契约；在「接口定义」中导入契约后选择工具，并配置相应运行环境。转换范围及契约格式见 [MCP 指南](docs/MCP_USAGE.md)。
+Python functions with explicit type annotations can be selected directly. NumPy arrays, DataFrames, file paths, async functions, and class methods use interface definitions bound to source hashes. R scripts and CLI tools use reviewed JSON entry contracts imported under **Interface Definitions**. See [docs/MCP_USAGE.md](docs/MCP_USAGE.md) for supported conversion scopes and contract schemas.
 
-生成项目保留原函数绑定、源文件校验值和上游许可。实际 MCP 调用通过并不等于科学结果已经验证；应与相同输入下的原函数完整结果进行比对。
+Generated projects preserve original function bindings, source checksums, and upstream licenses. A passing live MCP call does not by itself certify scientific equivalence—always compare full outputs against the original function under identical inputs.
 
-## CLI 使用
+## CLI Reference
 
-在程序根目录通过 `paper.cmd` 操作：
+Run commands from the project root via `paper.cmd`:
 
 ```powershell
 .\paper.cmd --help
 .\paper.cmd status
-.\paper.cmd ingest "D:\Papers\paper.pdf" --title "论文标题"
+.\paper.cmd ingest "D:\Papers\paper.pdf" --title "Paper Title"
 .\paper.cmd list
 .\paper.cmd configure --api-base "https://api.provider.com/v1" --chat-model "CHAT_MODEL" --embedding-model "EMBEDDING_MODEL" --enter-keys --remember-keys
 ```
 
-将命令中的路径、服务地址和模型名称替换为实际配置。密钥通过隐藏输入填写。
+Replace placeholder paths, URLs, and model names with your own values. Keys are entered via masked interactive prompts.
 
-| 命令 | 用途 |
+| Command | Purpose |
 | --- | --- |
-| `ingest`、`list` | 导入论文、查看论文库 |
-| `configure`、`status` | 配置 API、查看工作区状态 |
-| `ask`、`history`、`export` | 论文问答、历史记录、结果导出 |
-| `code-fetch`、`code-scan` | 获取代码、扫描函数 |
-| `code-mcp`、`code-test`、`code-package` | 生成、测试与打包 MCP |
-| `web` | 启动网页服务 |
+| `ingest`, `list` | Import PDFs and list the paper library |
+| `configure`, `status` | Configure APIs and inspect workspace status |
+| `ask`, `history`, `export` | Run paper Q&A, browse history, and export results |
+| `code-fetch`, `code-scan` | Fetch repositories and scan callable functions |
+| `code-mcp`, `code-test`, `code-package` | Generate, test, and package MCP servers |
+| `web` | Launch the local web workbench |
 
-运行 `paper.cmd <命令> --help` 查看参数。详细操作见 [使用指南](USAGE.md)。
+Run `paper.cmd <command> --help` for detailed flags. Full usage instructions are documented in [USAGE.md](USAGE.md).
 
-## 工作区与数据
+## Workspaces & Data Isolation
 
-论文库、API 设置、缓存、问答记录与 MCP 项目保存在独立数据目录。使用 `--data-dir` 可为不同任务指定工作区：
+Papers, API settings, caches, Q&A records, and generated MCP projects are stored in an isolated data directory. Pass `--data-dir` to separate workspaces across projects:
 
 ```powershell
 .\paper.cmd --data-dir "D:\Paper2Agent-data" status
 powershell -ExecutionPolicy Bypass -File .\start-web.ps1 -DataDir "D:\Paper2Agent-data" -Port 8767
 ```
 
-数据存储和凭据管理见 [安全说明](SECURITY.md)，安装与故障处理见 [使用指南](USAGE.md)。
+See [SECURITY.md](SECURITY.md) for data storage and credential handling, and [USAGE.md](USAGE.md) for troubleshooting.
 
-## 开发与贡献
+## Development & Verification
 
-开发环境、测试与贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。自动化验证覆盖论文库、API 配置、引用定位、代码转换与 MCP 调用，验证范围见 [docs/VALIDATION.md](docs/VALIDATION.md)。
+Development setup, testing, and contribution guidelines are documented in [CONTRIBUTING.md](CONTRIBUTING.md). Automated verification covers library ingestion, API configuration, citation grounding, code conversion, and MCP invocation—see [docs/VALIDATION.md](docs/VALIDATION.md) for details.
 
-欢迎通过 [Issues](https://github.com/Liuenzecs/paper2agent-workbench/issues) 报告问题或提出建议，通过 Pull Request 参与改进。
+Issues and pull requests are welcome via [GitHub Issues](https://github.com/Liuenzecs/paper2agent-workbench/issues).
 
-## 许可与致谢
+## License & Acknowledgments
 
-主程序和文档采用 **AGPL-3.0-only** 许可，见 [LICENSE](LICENSE)。第三方组件的许可说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+The main application and documentation are licensed under **AGPL-3.0-only** ([LICENSE](LICENSE)). Third-party component notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-项目受到 [Paper2Agent](https://github.com/jmiao24/Paper2Agent) 启发，论文证据问答基于 [PaperQA](https://github.com/Future-House/paper-qa)，MCP 工具服务使用 [FastMCP](https://github.com/PrefectHQ/fastmcp)。
+Inspired by [Paper2Agent](https://github.com/jmiao24/Paper2Agent), with citation-grounded literature Q&A built on [PaperQA](https://github.com/Future-House/paper-qa) and MCP serving powered by [FastMCP](https://github.com/PrefectHQ/fastmcp).
